@@ -161,10 +161,13 @@ document.getElementById('cap').oninput=function(e){document.getElementById('coun
 function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('on')}
 document.getElementById('pub').onclick=function(){
   var text=document.getElementById('cap').value;
+  try{capEl.select();document.execCommand('copy')}catch(e){}
+  if(navigator.clipboard&&text)navigator.clipboard.writeText(text).catch(function(){});
+  toast('Texten är kopierad. Klistra in den i bildtexten i Instagram.');
   fetch(dataUrl).then(function(r){return r.blob()}).then(function(b){
     var file=new File([b],'ramkamera.jpg',{type:'image/jpeg'});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      return navigator.share({files:[file],text:text}).then(function(){toast('Delat. Välj Instagram i delningsmenyn.')});
+      return navigator.share({files:[file]}).then(function(){toast('Klart. Klistra in texten i Instagram, den är redan kopierad.')});
     }
     var a=document.createElement('a');a.href=dataUrl;a.download='ramkamera.jpg';document.body.appendChild(a);a.click();a.remove();
     if(navigator.clipboard&&text)navigator.clipboard.writeText(text).catch(function(){});
