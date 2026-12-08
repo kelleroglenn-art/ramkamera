@@ -32,6 +32,8 @@ textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:
 .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}.tool{background:none;border:1px solid var(--line);color:var(--fg);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer}.msg{position:absolute;left:10px;right:10px;top:10px;background:rgba(0,0,0,.75);padding:8px 10px;border-radius:8px;font-size:13px;display:none}
 .toast{background:#211d17;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;color:var(--mut);width:100%;display:none}
 .toast.on{display:block}
+.done{position:absolute;right:10px;bottom:10px;background:var(--acc);color:#1b1407;border:0;border-radius:99px;padding:8px 14px;font:inherit;font-weight:700;font-size:14px;display:none;cursor:pointer}
+.thumbs{display:flex;gap:8px;overflow-x:auto;width:100%;padding:2px}.th{position:relative;flex:0 0 46%;aspect-ratio:1;border-radius:8px;overflow:hidden;background:#000}.th img{width:100%;height:100%;object-fit:cover;display:block}.th button{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:18px;cursor:pointer}
 .chips{display:flex;gap:8px;width:100%;flex-wrap:wrap;align-items:center}.chips span{color:var(--mut);font-size:14px}.chip{background:none;border:1px solid var(--acc);color:var(--acc);border-radius:99px;padding:8px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}.chip:active{background:var(--acc);color:#1b1407}
 </style>
 </head>
@@ -39,7 +41,7 @@ textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:
 
 <section class="screen on" id="cam">
   <h1>Keller & Glenn Ramkamera</h1>
-  <div class="stage" id="stage"><canvas id="cv" width="1080" height="1080"></canvas><div class="name" id="fname"></div><div class="msg" id="msg"></div></div>
+  <div class="stage" id="stage"><canvas id="cv" width="1080" height="1080"></canvas><div class="name" id="fname"></div><div class="msg" id="msg"></div><button class="done" id="done">Klar</button></div>
   <div class="dots" id="dots"></div>
   <p class="hint">Svep åt sidan för att byta ram</p>
   <div class="tools"><button class="tool" id="start">Starta kameran</button><button class="tool" id="flip">Vänd kamera</button><label class="tool">Foto/Bild<input type="file" id="file" accept="image/*" hidden></label></div>
@@ -52,13 +54,13 @@ textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:
 
 <section class="screen" id="edit">
   <h1>Skriv en text</h1>
-  <div class="stage"><img id="result" alt="Din bild" style="width:100%;height:100%;display:block"></div>
+  <div class="thumbs" id="thumbs"></div>
   <textarea id="cap" maxlength="2200" placeholder="Skriv en bildtext… #simrishamn"></textarea>
   <div class="count" id="count">0 / 2200</div>
   <div class="chips"><span>Hashtags:</span><button class="chip" data-g="Sprutlackering">Sprutlackering</button><button class="chip" data-g="Måleri">Måleri</button><button class="chip" data-g="Butik">Butik</button></div>
   <div class="toast" id="toast"></div>
   <div class="btns">
-    <button class="btn" id="retake">Ta om</button>
+    <button class="btn" id="retake">+ Fler bilder</button>
     <button class="btn main" id="pub">Publicera på Instagram</button>
   </div>
 </section>
@@ -146,35 +148,45 @@ document.addEventListener('keydown',function(e){
 });
 
 function show(id){[].forEach.call(document.querySelectorAll('.screen'),function(s){s.classList.toggle('on',s.id===id)})}
-var dataUrl='';
+var shots=[],fresh=false;
+function upd(){var d=document.getElementById('done');d.style.display=shots.length?'block':'none';d.textContent='Klar · '+shots.length+(shots.length===1?' bild':' bilder')}
+function renderThumbs(){
+  var t=document.getElementById('thumbs');t.innerHTML='';
+  shots.forEach(function(u,i){
+    var d=document.createElement('div');d.className='th';
+    var im=new Image();im.src=u;im.alt='Bild '+(i+1);
+    var x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','Ta bort bild '+(i+1));
+    x.onclick=function(){shots.splice(i,1);upd();if(shots.length)renderThumbs();else show('cam')};
+    d.appendChild(im);d.appendChild(x);t.appendChild(d);
+  });
+}
 document.getElementById('shot').onclick=function(){
+  if(fresh){shots=[];capEl.value='';document.getElementById('count').textContent='0 / 2200';document.getElementById('toast').classList.remove('on');fresh=false}
+  if(shots.length>=10){say('Max 10 bilder i ett inlägg.');setTimeout(function(){say('')},2000);return}
   photo(ctx);frames[cur].draw(ctx);
-  dataUrl=cv.toDataURL('image/jpeg',.92);
-  document.getElementById('result').src=dataUrl;
-  document.getElementById('cap').value='';document.getElementById('count').textContent='0 / 2200';
-  document.getElementById('toast').classList.remove('on');
-  show('edit');
+  shots.push(cv.toDataURL('image/jpeg',.92));
+  upd();
 };
+document.getElementById('done').onclick=function(){renderThumbs();show('edit')};
 document.getElementById('retake').onclick=function(){show('cam')};
 document.getElementById('cap').oninput=function(e){document.getElementById('count').textContent=e.target.value.length+' / 2200'};
 
 function toast(msg){var t=document.getElementById('toast');t.textContent=msg;t.classList.add('on')}
 document.getElementById('pub').onclick=function(){
-  var text=document.getElementById('cap').value;
+  var text=capEl.value;
   try{capEl.select();document.execCommand('copy')}catch(e){}
   if(navigator.clipboard&&text)navigator.clipboard.writeText(text).catch(function(){});
   toast('Texten är kopierad. Klistra in den i bildtexten i Instagram.');
-  fetch(dataUrl).then(function(r){return r.blob()}).then(function(b){
-    var file=new File([b],'ramkamera.jpg',{type:'image/jpeg'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      return navigator.share({files:[file]}).then(function(){toast('Klart. Klistra in texten i Instagram, den är redan kopierad.')});
+  Promise.all(shots.map(function(u,i){
+    return fetch(u).then(function(r){return r.blob()}).then(function(b){return new File([b],'ramkamera-'+(i+1)+'.jpg',{type:'image/jpeg'})});
+  })).then(function(files){
+    if(navigator.canShare&&navigator.canShare({files:files})){
+      return navigator.share({files:files}).then(function(){fresh=true;toast('Klart. Klistra in texten i Instagram, den är redan kopierad.')});
     }
-    var a=document.createElement('a');a.href=dataUrl;a.download='ramkamera.jpg';document.body.appendChild(a);a.click();a.remove();
-    if(navigator.clipboard&&text)navigator.clipboard.writeText(text).catch(function(){});
-    toast('Demo: bilden är sparad och texten kopierad. På mobilen öppnas delningsmenyn där du väljer Instagram.');
+    files.forEach(function(f){var a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove()});
+    fresh=true;toast('Demo: bilderna är sparade och texten kopierad. På mobilen öppnas delningsmenyn där du väljer Instagram.');
   }).catch(function(){toast('Delningen avbröts.')});
 };
-
 var TAGS={
  'Sprutlackering':['#sprutlackering','#sprutlack','#lackering','#kellerglenn','#simrishamn','#skåne'],
  'Måleri':['#måleri','#målare','#fasadmålning','#renovering','#kellerglenn','#simrishamn','#skåne'],
